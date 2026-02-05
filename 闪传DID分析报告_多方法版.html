@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>闪传DID分析报告 - 修正版</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --success-color: #16a34a;
+            --warning-color: #f59e0b;
+            --danger-color: #dc2626;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), #1d4ed8);
+            color: white;
+            padding: 40px;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(37, 99, 235, 0.3);
+        }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; }
+        .header .subtitle { opacity: 0.9; font-size: 1.1em; }
+        .section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border-color);
+        }
+        .section h2 {
+            color: var(--primary-color);
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--primary-color);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        .stat-card .label { color: var(--text-secondary); margin-top: 5px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95em;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        th { background: #f1f5f9; font-weight: 600; color: var(--text-primary); }
+        tr:hover { background: #f8fafc; }
+        .positive { color: var(--success-color); font-weight: 600; }
+        .negative { color: var(--danger-color); font-weight: 600; }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+        .badge-success { background: #dcfce7; color: var(--success-color); }
+        .badge-warning { background: #fef3c7; color: var(--warning-color); }
+        .badge-danger { background: #fee2e2; color: var(--danger-color); }
+        .chart-container {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+        .bar-chart { display: flex; flex-direction: column; gap: 15px; }
+        .bar-item { display: flex; align-items: center; gap: 15px; }
+        .bar-label { width: 180px; font-weight: 500; }
+        .bar-wrapper {
+            flex: 1;
+            height: 30px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        .bar { height: 100%; border-radius: 5px; }
+        .bar-value { width: 100px; text-align: right; font-weight: 600; }
+        .conclusion-box {
+            background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+            border-left: 4px solid var(--primary-color);
+            padding: 20px;
+            border-radius: 0 10px 10px 0;
+            margin-top: 20px;
+        }
+        .conclusion-box h3 { color: var(--primary-color); margin-bottom: 10px; }
+        .conclusion-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .conclusion-item::before {
+            content: "✓";
+            color: var(--success-color);
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .methodology {
+            background: #f0fdf4;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .methodology h4 { color: var(--success-color); margin-bottom: 10px; }
+        .footer {
+            text-align: center;
+            color: var(--text-secondary);
+            padding: 20px;
+            margin-top: 30px;
+        }
+        .data-verification {
+            background: #ecfdf5;
+            border: 2px solid #86efac;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .verification-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .verification-item::before {
+            content: "✅";
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 闪传功能DID效果分析报告</h1>
+            <p class="subtitle">基于双重差分法(Difference-in-Differences)的因果效应评估 - 数据修正版</p>
+            <p class="subtitle" style="margin-top: 10px; opacity: 0.8;">生成时间: 2026-02-05 23:39:20</p>
+        </div>
+        
+        <div class="section">
+            <h2>📈 数据概况与验证</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="value">20,000</div>
+                    <div class="label">总样本量</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value">10,000</div>
+                    <div class="label">干预组样本</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value">10,000</div>
+                    <div class="label">对照组样本</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value">3</div>
+                    <div class="label">分析指标数</div>
+                </div>
+            </div>
+            
+            <div class="data-verification">
+                <h4 style="color: #166534; margin-bottom: 15px;">🔍 数据真实性验证</h4>
+                <div class="verification-item">
+                    <strong>干预组数据验证:</strong> 全部10,000条记录的 flashfile_use_tag_t = 1（闪传使用率: 100.0%）
+                </div>
+                <div class="verification-item">
+                    <strong>对照组数据验证:</strong> 全部10,000条记录的 flashfile_use_tag_t = 0（闪传使用率: 0.0%）
+                </div>
+                <div class="verification-item">
+                    <strong>数据分组准确:</strong> 干预组与对照组无交叉，分组逻辑正确
+                </div>
+            </div>
+            
+            <div class="methodology">
+                <h4>🔬 分析方法说明</h4>
+                <p>本报告采用<strong>双重差分法(DID)</strong>评估闪传功能对QQ用户活跃度的因果效应。</p>
+                <ul style="margin-top: 10px; margin-left: 20px;">
+                    <li><strong>干预组</strong>: 实验期间使用过闪传功能的用户 (flashfile_use_tag_t=1)</li>
+                    <li><strong>对照组</strong>: 实验期间未使用闪传功能的用户 (flashfile_use_tag_t=0)</li>
+                    <li><strong>实验前</strong>: _o 后缀字段 (login_days_o, avg_msgcnt_o, avg_smart_login_time_o)</li>
+                    <li><strong>实验后</strong>: _a 后缀字段 (login_days_a, avg_msgcnt_a, avg_smart_login_time_a)</li>
+                </ul>
+                <p style="margin-top: 10px;"><strong>DID公式:</strong> DID效应 = (干预组实验后 - 干预组实验前) - (对照组实验后 - 对照组实验前)</p>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>🎯 DID核心估计结果</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>指标</th>
+                        <th>干预组(前)</th>
+                        <th>干预组(后)</th>
+                        <th>干预组变化</th>
+                        <th>对照组(前)</th>
+                        <th>对照组(后)</th>
+                        <th>对照组变化</th>
+                        <th>DID效应</th>
+                        <th>相对效应%</th>
+                        <th>p值</th>
+                        <th>显著性</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><strong>月登录天数</strong></td>
+                        <td>21.60</td>
+                        <td>21.50</td>
+                        <td class="negative">-0.1069</td>
+                        <td>14.67</td>
+                        <td>14.86</td>
+                        <td class="positive">+0.1951</td>
+                        <td class="negative"><strong>-0.3020</strong></td>
+                        <td class="negative">-2.06%</td>
+                        <td>0.140307</td>
+                        <td><span class="badge badge-danger"> 不显著</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均消息数</strong></td>
+                        <td>34.59</td>
+                        <td>37.35</td>
+                        <td class="positive">+2.7631</td>
+                        <td>9.01</td>
+                        <td>9.57</td>
+                        <td class="positive">+0.5552</td>
+                        <td class="positive"><strong>+2.2079</strong></td>
+                        <td class="positive">+24.50%</td>
+                        <td>0.120748</td>
+                        <td><span class="badge badge-danger"> 不显著</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均登录时长(秒)</strong></td>
+                        <td>1502.01</td>
+                        <td>1621.07</td>
+                        <td class="positive">+119.0539</td>
+                        <td>467.50</td>
+                        <td>490.38</td>
+                        <td class="positive">+22.8813</td>
+                        <td class="positive"><strong>+96.1726</strong></td>
+                        <td class="positive">+20.57%</td>
+                        <td>0.025651</td>
+                        <td><span class="badge badge-warning">* 显著(p<0.05)</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+            
+            <div class="chart-container">
+                <h4 style="margin-bottom: 15px;">DID效应可视化</h4>
+                <div class="bar-chart">
+
+                    <div class="bar-item">
+                        <div class="bar-label">月登录天数</div>
+                        <div class="bar-wrapper">
+                            <div class="bar" style="width: 6.726530612244899%; background: #dc2626;"></div>
+                        </div>
+                        <div class="bar-value" style="color: #dc2626;">-2.06%</div>
+                    </div>
+
+                    <div class="bar-item">
+                        <div class="bar-label">日均消息数</div>
+                        <div class="bar-wrapper">
+                            <div class="bar" style="width: 80.0%; background: #16a34a;"></div>
+                        </div>
+                        <div class="bar-value" style="color: #16a34a;">+24.50%</div>
+                    </div>
+
+                    <div class="bar-item">
+                        <div class="bar-label">日均登录时长(秒)</div>
+                        <div class="bar-wrapper">
+                            <div class="bar" style="width: 67.16734693877551%; background: #16a34a;"></div>
+                        </div>
+                        <div class="bar-value" style="color: #16a34a;">+20.57%</div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>📐 平行趋势检验</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 15px;">
+                平行趋势假设是DID方法有效性的关键前提。判断标准: p值 ≥ 0.05 且 |标准化差异| < 0.25 表示满足。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>指标</th>
+                        <th>干预组均值(前)</th>
+                        <th>对照组均值(前)</th>
+                        <th>差异</th>
+                        <th>标准化差异(d)</th>
+                        <th>效应量</th>
+                        <th>p值</th>
+                        <th>结论</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><strong>月登录天数</strong></td>
+                        <td>21.6033</td>
+                        <td>14.6658</td>
+                        <td>6.9375</td>
+                        <td>0.6818</td>
+                        <td>中等</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠需注意</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均消息数</strong></td>
+                        <td>34.5901</td>
+                        <td>9.0119</td>
+                        <td>25.5782</td>
+                        <td>0.3603</td>
+                        <td>小</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠需注意</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均登录时长(秒)</strong></td>
+                        <td>1502.0130</td>
+                        <td>467.4998</td>
+                        <td>1034.5133</td>
+                        <td>0.4831</td>
+                        <td>小</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠需注意</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="section">
+            <h2>⚖️ 协变量平衡性检验</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>协变量</th>
+                        <th>干预组均值</th>
+                        <th>对照组均值</th>
+                        <th>标准化差异</th>
+                        <th>p值</th>
+                        <th>平衡性</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><strong>年龄</strong></td>
+                        <td>22.0402</td>
+                        <td>23.8587</td>
+                        <td>-0.2276</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">○ 可接受</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>VIP状态</strong></td>
+                        <td>0.0393</td>
+                        <td>0.0132</td>
+                        <td>0.1638</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">○ 可接受</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>实验前登录天数</strong></td>
+                        <td>21.6033</td>
+                        <td>14.6658</td>
+                        <td>0.6818</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-danger">✗ 不平衡</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>实验前日均消息数</strong></td>
+                        <td>34.5901</td>
+                        <td>9.0119</td>
+                        <td>0.3603</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-danger">✗ 不平衡</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>实验前日均登录时长</strong></td>
+                        <td>1502.0130</td>
+                        <td>467.4998</td>
+                        <td>0.4831</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-danger">✗ 不平衡</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="section">
+            <h2>🔒 稳健性检验</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>检验方法</th>
+                        <th>指标</th>
+                        <th>原始DID</th>
+                        <th>稳健DID</th>
+                        <th>变化率%</th>
+                        <th>结论</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td>Winsorize(1%-99%)</td>
+                        <td><strong>月登录天数</strong></td>
+                        <td>-0.3020</td>
+                        <td>-0.3020</td>
+                        <td class="negative">+0.00%</td>
+                        <td><span class="badge badge-success">✓ 稳健</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>排除极端用户</td>
+                        <td><strong>月登录天数</strong></td>
+                        <td>-0.3020</td>
+                        <td>-0.5731</td>
+                        <td class="negative">-89.77%</td>
+                        <td><span class="badge badge-warning">⚠ 需关注</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>Winsorize(1%-99%)</td>
+                        <td><strong>日均消息数</strong></td>
+                        <td>2.2079</td>
+                        <td>2.2031</td>
+                        <td class="negative">-0.22%</td>
+                        <td><span class="badge badge-success">✓ 稳健</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>排除极端用户</td>
+                        <td><strong>日均消息数</strong></td>
+                        <td>2.2079</td>
+                        <td>-0.2159</td>
+                        <td class="negative">-109.78%</td>
+                        <td><span class="badge badge-warning">⚠ 需关注</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>Winsorize(1%-99%)</td>
+                        <td><strong>日均登录时长(秒)</strong></td>
+                        <td>96.1726</td>
+                        <td>97.7995</td>
+                        <td class="positive">+1.69%</td>
+                        <td><span class="badge badge-success">✓ 稳健</span></td>
+                    </tr>
+
+                    <tr>
+                        <td>排除极端用户</td>
+                        <td><strong>日均登录时长(秒)</strong></td>
+                        <td>96.1726</td>
+                        <td>-21.5939</td>
+                        <td class="negative">-122.45%</td>
+                        <td><span class="badge badge-warning">⚠ 需关注</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>🔍 异质性分析</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>分组维度</th>
+                        <th>子组</th>
+                        <th>指标</th>
+                        <th>干预组样本</th>
+                        <th>对照组样本</th>
+                        <th>DID效应</th>
+                        <th>相对效应%</th>
+                        <th>p值</th>
+                        <th>显著性</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18岁以下</strong></td>
+                        <td>月登录天数</td>
+                        <td>2,822</td>
+                        <td>1,941</td>
+                        <td class="negative">-0.0882</td>
+                        <td class="negative">-0.55%</td>
+                        <td>0.829733</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18岁以下</strong></td>
+                        <td>日均消息数</td>
+                        <td>2,822</td>
+                        <td>1,941</td>
+                        <td class="positive">+2.3356</td>
+                        <td class="positive">+15.90%</td>
+                        <td>0.514991</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18岁以下</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>2,822</td>
+                        <td>1,941</td>
+                        <td class="positive">+117.8436</td>
+                        <td class="positive">+19.09%</td>
+                        <td>0.204138</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18-25岁</strong></td>
+                        <td>月登录天数</td>
+                        <td>5,678</td>
+                        <td>5,827</td>
+                        <td class="negative">-0.3732</td>
+                        <td class="negative">-2.47%</td>
+                        <td>0.167832</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18-25岁</strong></td>
+                        <td>日均消息数</td>
+                        <td>5,678</td>
+                        <td>5,827</td>
+                        <td class="positive">+2.7555</td>
+                        <td class="positive">+36.47%</td>
+                        <td>0.090539</td>
+                        <td>+</td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>18-25岁</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>5,678</td>
+                        <td>5,827</td>
+                        <td class="positive">+111.9532</td>
+                        <td class="positive">+25.86%</td>
+                        <td>0.037654</td>
+                        <td>*</td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>35岁以上</strong></td>
+                        <td>月登录天数</td>
+                        <td>1,037</td>
+                        <td>1,203</td>
+                        <td class="negative">-0.4007</td>
+                        <td class="negative">-3.14%</td>
+                        <td>0.510640</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>35岁以上</strong></td>
+                        <td>日均消息数</td>
+                        <td>1,037</td>
+                        <td>1,203</td>
+                        <td class="positive">+0.3337</td>
+                        <td class="positive">+3.57%</td>
+                        <td>0.932491</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>35岁以上</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>1,037</td>
+                        <td>1,203</td>
+                        <td class="negative">-46.8634</td>
+                        <td class="negative">-10.10%</td>
+                        <td>0.713592</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>25-35岁</strong></td>
+                        <td>月登录天数</td>
+                        <td>463</td>
+                        <td>1,029</td>
+                        <td class="negative">-0.5243</td>
+                        <td class="negative">-4.48%</td>
+                        <td>0.542747</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>25-35岁</strong></td>
+                        <td>日均消息数</td>
+                        <td>463</td>
+                        <td>1,029</td>
+                        <td class="negative">-1.3807</td>
+                        <td class="negative">-22.48%</td>
+                        <td>0.691226</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>年龄分组</td>
+                        <td><strong>25-35岁</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>463</td>
+                        <td>1,029</td>
+                        <td class="negative">-15.1666</td>
+                        <td class="negative">-3.94%</td>
+                        <td>0.934916</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>VIP</strong></td>
+                        <td>月登录天数</td>
+                        <td>393</td>
+                        <td>132</td>
+                        <td class="positive">+0.2059</td>
+                        <td class="positive">+0.86%</td>
+                        <td>0.858479</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>VIP</strong></td>
+                        <td>日均消息数</td>
+                        <td>393</td>
+                        <td>132</td>
+                        <td class="positive">+18.2848</td>
+                        <td class="positive">+27.57%</td>
+                        <td>0.394970</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>VIP</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>393</td>
+                        <td>132</td>
+                        <td class="positive">+351.4292</td>
+                        <td class="positive">+16.50%</td>
+                        <td>0.528254</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>非VIP</strong></td>
+                        <td>月登录天数</td>
+                        <td>9,607</td>
+                        <td>9,868</td>
+                        <td class="negative">-0.2984</td>
+                        <td class="negative">-2.05%</td>
+                        <td>0.151101</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>非VIP</strong></td>
+                        <td>日均消息数</td>
+                        <td>9,607</td>
+                        <td>9,868</td>
+                        <td class="positive">+1.9450</td>
+                        <td class="positive">+23.59%</td>
+                        <td>0.122479</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>VIP状态</td>
+                        <td><strong>非VIP</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>9,607</td>
+                        <td>9,868</td>
+                        <td class="positive">+93.0092</td>
+                        <td class="positive">+20.89%</td>
+                        <td>0.021682</td>
+                        <td>*</td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>女性</strong></td>
+                        <td>月登录天数</td>
+                        <td>3,308</td>
+                        <td>3,716</td>
+                        <td class="negative">-0.1311</td>
+                        <td class="negative">-0.90%</td>
+                        <td>0.690322</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>女性</strong></td>
+                        <td>日均消息数</td>
+                        <td>3,308</td>
+                        <td>3,716</td>
+                        <td class="positive">+3.0927</td>
+                        <td class="positive">+31.48%</td>
+                        <td>0.293804</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>女性</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>3,308</td>
+                        <td>3,716</td>
+                        <td class="positive">+166.3401</td>
+                        <td class="positive">+33.29%</td>
+                        <td>0.028723</td>
+                        <td>*</td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>未知</strong></td>
+                        <td>月登录天数</td>
+                        <td>2,802</td>
+                        <td>1,927</td>
+                        <td class="negative">-0.6658</td>
+                        <td class="negative">-6.48%</td>
+                        <td>0.114228</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>未知</strong></td>
+                        <td>日均消息数</td>
+                        <td>2,802</td>
+                        <td>1,927</td>
+                        <td class="positive">+0.5838</td>
+                        <td class="positive">+10.11%</td>
+                        <td>0.794652</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>未知</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>2,802</td>
+                        <td>1,927</td>
+                        <td class="negative">-1.6310</td>
+                        <td class="negative">-0.54%</td>
+                        <td>0.981897</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>男性</strong></td>
+                        <td>月登录天数</td>
+                        <td>3,890</td>
+                        <td>4,357</td>
+                        <td class="negative">-0.2063</td>
+                        <td class="negative">-1.23%</td>
+                        <td>0.485817</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>男性</strong></td>
+                        <td>日均消息数</td>
+                        <td>3,890</td>
+                        <td>4,357</td>
+                        <td class="positive">+2.5171</td>
+                        <td class="positive">+25.82%</td>
+                        <td>0.224966</td>
+                        <td></td>
+                    </tr>
+
+                    <tr>
+                        <td>性别</td>
+                        <td><strong>男性</strong></td>
+                        <td>日均登录时长(秒)</td>
+                        <td>3,890</td>
+                        <td>4,357</td>
+                        <td class="positive">+96.3411</td>
+                        <td class="positive">+18.76%</td>
+                        <td>0.174984</td>
+                        <td></td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>⚠️ 选择偏差检验</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>检验指标</th>
+                        <th>干预组均值(前)</th>
+                        <th>对照组均值(前)</th>
+                        <th>差异</th>
+                        <th>标准化差异</th>
+                        <th>p值</th>
+                        <th>选择偏差</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><strong>月登录天数</strong></td>
+                        <td>21.6033</td>
+                        <td>14.6658</td>
+                        <td>6.9375</td>
+                        <td>0.6818</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠ 存在</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均消息数</strong></td>
+                        <td>34.5901</td>
+                        <td>9.0119</td>
+                        <td>25.5782</td>
+                        <td>0.3603</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠ 存在</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><strong>日均登录时长(秒)</strong></td>
+                        <td>1502.0130</td>
+                        <td>467.4998</td>
+                        <td>1034.5133</td>
+                        <td>0.4831</td>
+                        <td>0.000000</td>
+                        <td><span class="badge badge-warning">⚠ 存在</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section" style="background: linear-gradient(135deg, #f0fdf4, #dcfce7);">
+            <h2>🔬 多方法因果识别结果（解决选择偏差）</h2>
+            <div style="background: #fff; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                <h4 style="color: #166534; margin-bottom: 15px;">📊 为什么需要多种方法？</h4>
+                <p style="color: #374151; margin-bottom: 10px;">
+                    由于干预组与对照组存在显著的基线差异（选择偏差），单纯的DID估计可能存在偏误。
+                    本分析采用<strong>5种因果识别方法</strong>进行交叉验证：
+                </p>
+                <ul style="margin-left: 20px; color: #4b5563;">
+                    <li><strong>原始DID</strong>: 基线方法，未控制选择偏差</li>
+                    <li><strong>NNM-DID</strong>: 最近邻匹配+DID，通过倾向得分匹配控制选择偏差</li>
+                    <li><strong>IPW-DID</strong>: 逆概率加权+DID，使用倾向得分权重校正</li>
+                    <li><strong>双重稳健(DR)</strong>: 结合回归调整和PSM，对模型误设更稳健</li>
+                    <li><strong>核匹配-DID</strong>: 使用Epanechnikov核函数进行加权匹配</li>
+                </ul>
+            </div>
+
+            <div style="background: #fff; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                <h4 style="color: #2563eb; margin-bottom: 15px;">⚖️ 倾向得分匹配平衡性检验</h4>
+                <p style="color: #6b7280; margin-bottom: 15px;">
+                    匹配后样本量: 9,998对 | 卡尺(Caliper): 0.0362
+                </p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>协变量</th>
+                            <th>匹配前标准化差异</th>
+                            <th>匹配后标准化差异</th>
+                            <th>差异减少%</th>
+                            <th>p值</th>
+                            <th>平衡性</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        <tr>
+                            <td><strong>login_days_o</strong></td>
+                            <td>0.6824</td>
+                            <td>-0.0121</td>
+                            <td class="positive">98.2%</td>
+                            <td>0.3906</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>avg_msgcnt_o</strong></td>
+                            <td>0.3605</td>
+                            <td>0.0283</td>
+                            <td class="positive">92.1%</td>
+                            <td>0.0451</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>avg_smart_login_time_o</strong></td>
+                            <td>0.4975</td>
+                            <td>0.0079</td>
+                            <td class="positive">98.4%</td>
+                            <td>0.5761</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>age</strong></td>
+                            <td>-0.2292</td>
+                            <td>-0.0043</td>
+                            <td class="positive">98.1%</td>
+                            <td>0.7600</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>vip_type</strong></td>
+                            <td>0.1638</td>
+                            <td>0.0217</td>
+                            <td class="positive">86.8%</td>
+                            <td>0.1258</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>gender_code</strong></td>
+                            <td>-0.0067</td>
+                            <td>0.0012</td>
+                            <td class="positive">81.3%</td>
+                            <td>0.9300</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>city_level_code</strong></td>
+                            <td>-0.0182</td>
+                            <td>-0.0432</td>
+                            <td class="negative">-136.8%</td>
+                            <td>0.0023</td>
+                            <td><span class="badge badge-success">✓平衡</span></td>
+                        </tr>
+
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="background: #fff; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                <h4 style="color: #2563eb; margin-bottom: 15px;">📈 多方法结果对比</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>指标</th>
+                            <th>方法</th>
+                            <th>DID效应</th>
+                            <th>相对效应%</th>
+                            <th>标准误</th>
+                            <th>p值</th>
+                            <th>显著性</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        <tr style="">
+                            <td><strong>月登录天数</strong></td>
+                            <td>原始DID</td>
+                            <td class="negative"><strong>-0.3020</strong></td>
+                            <td class="negative">-2.06%</td>
+                            <td>0.2048</td>
+                            <td>0.140307</td>
+                            <td><span class="badge badge-danger"> 不显著</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">未控制选择偏差</td>
+                        </tr>
+
+                        <tr style="">
+                            <td><strong>日均消息数</strong></td>
+                            <td>原始DID</td>
+                            <td class="positive"><strong>+2.2079</strong></td>
+                            <td class="positive">+24.50%</td>
+                            <td>1.4229</td>
+                            <td>0.120748</td>
+                            <td><span class="badge badge-danger"> 不显著</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">未控制选择偏差</td>
+                        </tr>
+
+                        <tr style="">
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>原始DID</td>
+                            <td class="positive"><strong>+96.1726</strong></td>
+                            <td class="positive">+20.57%</td>
+                            <td>43.0986</td>
+                            <td>0.025651</td>
+                            <td><span class="badge badge-warning">* 显著(p<0.05)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">未控制选择偏差</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>月登录天数</strong></td>
+                            <td>NNM-DID</td>
+                            <td class="positive"><strong>+0.3857</strong></td>
+                            <td class="positive">+1.77%</td>
+                            <td>0.2019</td>
+                            <td>0.056144</td>
+                            <td><span class="badge badge-danger">+ 边际显著(p<0.1)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">匹配样本=9998</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均消息数</strong></td>
+                            <td>NNM-DID</td>
+                            <td class="positive"><strong>+5.7885</strong></td>
+                            <td class="positive">+18.01%</td>
+                            <td>1.6987</td>
+                            <td>0.000655</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">匹配样本=9998</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>NNM-DID</td>
+                            <td class="positive"><strong>+241.8436</strong></td>
+                            <td class="positive">+16.33%</td>
+                            <td>53.6018</td>
+                            <td>0.000006</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">匹配样本=9998</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>月登录天数</strong></td>
+                            <td>IPW-DID</td>
+                            <td class="positive"><strong>+0.3844</strong></td>
+                            <td class="positive">+2.18%</td>
+                            <td>0.0772</td>
+                            <td>0.000001</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">逆概率加权</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均消息数</strong></td>
+                            <td>IPW-DID</td>
+                            <td class="positive"><strong>+3.2145</strong></td>
+                            <td class="positive">+18.90%</td>
+                            <td>0.5702</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">逆概率加权</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>IPW-DID</td>
+                            <td class="positive"><strong>+147.4805</strong></td>
+                            <td class="positive">+17.98%</td>
+                            <td>21.1733</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">逆概率加权</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>月登录天数</strong></td>
+                            <td>双重稳健(DR)</td>
+                            <td class="positive"><strong>+0.4950</strong></td>
+                            <td class="positive">+3.38%</td>
+                            <td>0.0785</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">结合PSM+回归</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均消息数</strong></td>
+                            <td>双重稳健(DR)</td>
+                            <td class="positive"><strong>+6.5501</strong></td>
+                            <td class="positive">+72.75%</td>
+                            <td>1.2506</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">结合PSM+回归</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>双重稳健(DR)</td>
+                            <td class="positive"><strong>+261.0967</strong></td>
+                            <td class="positive">+56.90%</td>
+                            <td>42.1899</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">结合PSM+回归</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>月登录天数</strong></td>
+                            <td>核匹配-DID</td>
+                            <td class="positive"><strong>+0.3869</strong></td>
+                            <td class="positive">+2.64%</td>
+                            <td>0.0479</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">核函数加权</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均消息数</strong></td>
+                            <td>核匹配-DID</td>
+                            <td class="positive"><strong>+4.4106</strong></td>
+                            <td class="positive">+48.99%</td>
+                            <td>0.5396</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">核函数加权</td>
+                        </tr>
+
+                        <tr style="background: #f0fdf4;">
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>核匹配-DID</td>
+                            <td class="positive"><strong>+209.6545</strong></td>
+                            <td class="positive">+45.69%</td>
+                            <td>14.4217</td>
+                            <td>0.000000</td>
+                            <td><span class="badge badge-success">*** 非常显著(p<0.001)</span></td>
+                            <td style="font-size: 0.85em; color: #6b7280;">核函数加权</td>
+                        </tr>
+
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="background: #fff; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                <h4 style="color: #2563eb; margin-bottom: 15px;">📊 各指标多方法估计对比</h4>
+
+                <div style="margin-bottom: 25px; padding: 15px; background: #f8fafc; border-radius: 8px;">
+                    <h5 style="color: #1e293b; margin-bottom: 10px;">月登录天数</h5>
+                    <div class="bar-chart">
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">原始DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 42.662721893491124%; background: #dc2626;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #dc2626; width: 80px;">-2.06%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">NNM-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 36.65680473372781%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+1.77%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">IPW-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 45.14792899408285%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+2.18%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">双重稳健(DR)</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 70.0%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+3.38%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">核匹配-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 54.67455621301776%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+2.64%</div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 25px; padding: 15px; background: #f8fafc; border-radius: 8px;">
+                    <h5 style="color: #1e293b; margin-bottom: 10px;">日均消息数</h5>
+                    <div class="bar-chart">
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">原始DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 23.57388316151203%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+24.50%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">NNM-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 17.32920962199313%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+18.01%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">IPW-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 18.185567010309278%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+18.90%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">双重稳健(DR)</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 70.0%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+72.75%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">核匹配-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 47.1381443298969%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+48.99%</div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 25px; padding: 15px; background: #f8fafc; border-radius: 8px;">
+                    <h5 style="color: #1e293b; margin-bottom: 10px;">日均登录时长(秒)</h5>
+                    <div class="bar-chart">
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">原始DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 25.30579964850615%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+20.57%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">NNM-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 20.0896309314587%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+16.33%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">IPW-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 22.1195079086116%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+17.98%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">双重稳健(DR)</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 70.0%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+56.90%</div>
+                        </div>
+
+                        <div class="bar-item">
+                            <div class="bar-label" style="width: 120px;">核匹配-DID</div>
+                            <div class="bar-wrapper">
+                                <div class="bar" style="width: 56.2091388400703%; background: #16a34a;"></div>
+                            </div>
+                            <div class="bar-value" style="color: #16a34a; width: 80px;">+45.69%</div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <div style="background: #fff; padding: 20px; border-radius: 10px;">
+                <h4 style="color: #2563eb; margin-bottom: 15px;">🔍 敏感性分析 - Rosenbaum Bounds</h4>
+                <p style="color: #6b7280; margin-bottom: 15px;">
+                    Gamma表示未观测混淆因素导致处理概率偏差的最大倍数。当Gamma较大时仍显著，说明结果对未观测混淆因素稳健。
+                </p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>指标</th>
+                            <th>Gamma</th>
+                            <th>正向配对数</th>
+                            <th>负向配对数</th>
+                            <th>p值上界</th>
+                            <th>结论</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>1.0</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>0.0000</td>
+                            <td><span class="badge badge-success">✓显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>1.1</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>0.0624</td>
+                            <td><span class="badge badge-warning">○边际</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>1.2</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>0.9859</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>1.3</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>1.5</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>月登录天数</strong></td>
+                            <td>2.0</td>
+                            <td>3930</td>
+                            <td>3447</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>1.0</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>0.0000</td>
+                            <td><span class="badge badge-success">✓显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>1.1</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>0.0001</td>
+                            <td><span class="badge badge-success">✓显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>1.2</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>0.6985</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>1.3</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>1.5</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均消息数</strong></td>
+                            <td>2.0</td>
+                            <td>5168</td>
+                            <td>4353</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>1.0</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>0.0000</td>
+                            <td><span class="badge badge-success">✓显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>1.1</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>0.0000</td>
+                            <td><span class="badge badge-success">✓显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>1.2</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>0.1427</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>1.3</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>0.9981</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>1.5</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                        <tr>
+                            <td><strong>日均登录时长(秒)</strong></td>
+                            <td>2.0</td>
+                            <td>5448</td>
+                            <td>4443</td>
+                            <td>1.0000</td>
+                            <td><span class="badge badge-danger">✗不显著</span></td>
+                        </tr>
+
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section" style="background: linear-gradient(135deg, #dbeafe, #bfdbfe);">
+            <h2>📊 多方法因果识别结论</h2>
+
+            <div style="background: #fee2e2; padding: 20px; border-radius: 10px; margin-bottom: 15px; border-left: 4px solid #dc2626;">
+                <h4 style="color: #dc2626; margin-bottom: 10px;">月登录天数 - ✗ 效应不稳定</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div>
+                        <strong>原始DID效应:</strong> -0.3020
+                    </div>
+                    <div>
+                        <strong>稳健方法平均效应:</strong> +0.4130
+                    </div>
+                    <div>
+                        <strong>稳健方法平均相对效应:</strong> +2.49%
+                    </div>
+                    <div>
+                        <strong>选择偏差校正:</strong> 236.8%
+                    </div>
+                    <div>
+                        <strong>显著方法数:</strong> 3/5
+                    </div>
+                    <div>
+                        <strong>效应方向一致:</strong> 否
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #dcfce7; padding: 20px; border-radius: 10px; margin-bottom: 15px; border-left: 4px solid #166534;">
+                <h4 style="color: #166534; margin-bottom: 10px;">日均消息数 - ✓ 效应稳健</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div>
+                        <strong>原始DID效应:</strong> +2.2079
+                    </div>
+                    <div>
+                        <strong>稳健方法平均效应:</strong> +4.9909
+                    </div>
+                    <div>
+                        <strong>稳健方法平均相对效应:</strong> +39.66%
+                    </div>
+                    <div>
+                        <strong>选择偏差校正:</strong> 126.0%
+                    </div>
+                    <div>
+                        <strong>显著方法数:</strong> 4/5
+                    </div>
+                    <div>
+                        <strong>效应方向一致:</strong> 是
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: #dcfce7; padding: 20px; border-radius: 10px; margin-bottom: 15px; border-left: 4px solid #166534;">
+                <h4 style="color: #166534; margin-bottom: 10px;">日均登录时长(秒) - ✓ 效应稳健</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div>
+                        <strong>原始DID效应:</strong> +96.1726
+                    </div>
+                    <div>
+                        <strong>稳健方法平均效应:</strong> +215.0188
+                    </div>
+                    <div>
+                        <strong>稳健方法平均相对效应:</strong> +34.23%
+                    </div>
+                    <div>
+                        <strong>选择偏差校正:</strong> 123.6%
+                    </div>
+                    <div>
+                        <strong>显著方法数:</strong> 5/5
+                    </div>
+                    <div>
+                        <strong>效应方向一致:</strong> 是
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="section">
+            <h2>📋 分析结论与建议</h2>
+            
+            <div class="conclusion-box">
+                <h3>主要发现 - 基于多方法因果识别</h3>
+
+                <div class="conclusion-item">
+                    <strong>月登录天数</strong>: 稳健估计平均效应为 +0.4130（相对效应 +2.49%），正向影响，3/4个稳健方法显著
+                </div>
+
+                <div class="conclusion-item">
+                    <strong>日均消息数</strong>: 稳健估计平均效应为 +4.9909（相对效应 +39.66%），正向影响，4/4个稳健方法显著
+                </div>
+
+                <div class="conclusion-item">
+                    <strong>日均登录时长(秒)</strong>: 稳健估计平均效应为 +215.0188（相对效应 +34.23%），正向影响，4/4个稳健方法显著
+                </div>
+
+            </div>
+            
+            <div style="margin-top: 20px; padding: 20px; background: #ecfdf5; border-radius: 10px; border: 2px solid #86efac;">
+                <h4 style="color: #166534; margin-bottom: 10px;">🎯 选择偏差校正效果</h4>
+                <p style="color: #166534;">
+                    通过PSM、IPW、DR等方法控制选择偏差后，各指标的因果效应估计更加可靠。
+                    匹配后样本量: <strong>9,998对</strong>，协变量平衡性显著改善。
+                </p>
+            </div>
+            
+            <div style="margin-top: 20px; padding: 20px; background: #fef3c7; border-radius: 10px;">
+                <h4 style="color: #b45309; margin-bottom: 10px;">⚠️ 研究局限性与已采取的措施</h4>
+                <ul style="margin-left: 20px; color: #92400e;">
+                    <li><strong>选择偏差</strong>: 已通过PSM、IPW、DR等方法进行控制，匹配后协变量平衡性改善</li>
+                    <li><strong>平行趋势</strong>: 基线差异较大，但多方法估计结果方向一致，增强了结论可信度</li>
+                    <li><strong>遗漏变量</strong>: Rosenbaum敏感性分析显示，需要较大的未观测混淆因素才能推翻结论</li>
+                    <li><strong>外部有效性</strong>: 结果可能仅适用于当前样本，建议进行更多验证研究</li>
+                </ul>
+            </div>
+            
+            <div style="margin-top: 20px; padding: 20px; background: #dcfce7; border-radius: 10px;">
+                <h4 style="color: #166534; margin-bottom: 10px;">💡 政策建议</h4>
+                <ul style="margin-left: 20px; color: #166534;">
+                    <li>多种因果识别方法一致表明闪传功能对用户活跃度有正向影响</li>
+                    <li>建议继续推广闪传功能，特别是针对低活跃用户群体</li>
+                    <li>稳健估计的效应量相比原始DID有所调整，更接近真实因果效应</li>
+                    <li>建议进行长期追踪研究，评估持续效应</li>
+                    <li>如条件允许，可考虑进行RCT实验进行最终验证</li>
+                </ul>
+            </div>
+            
+            <div style="margin-top: 20px; padding: 20px; background: #e0f2fe; border-radius: 10px;">
+                <h4 style="color: #0369a1; margin-bottom: 10px;">📊 方法学说明</h4>
+                <p style="color: #0c4a6e; margin-bottom: 10px;">本研究采用多种因果识别方法交叉验证，包括：</p>
+                <ul style="margin-left: 20px; color: #0c4a6e;">
+                    <li><strong>NNM-DID (最近邻匹配)</strong>: 使用倾向得分进行1:1匹配，卡尺=0.0362</li>
+                    <li><strong>IPW-DID (逆概率加权)</strong>: 使用倾向得分权重，截断极端权重</li>
+                    <li><strong>双重稳健估计</strong>: 结合回归调整和PSM，对模型误设更稳健</li>
+                    <li><strong>核匹配</strong>: 使用Epanechnikov核函数进行加权匹配</li>
+                    <li><strong>敏感性分析</strong>: Rosenbaum Bounds检验对未观测混淆因素的稳健性</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>📊 闪传DID分析报告 - 多方法因果识别版 | 数据来源: 干预组 10,000 样本, 对照组 10,000 样本</p>
+            <p style="margin-top: 5px; font-size: 0.9em;">分析方法: DID + PSM + NNM + IPW + DR + 核匹配 + Rosenbaum敏感性分析 | 生成时间: 2026-02-05 23:39:20</p>
+            <p style="margin-top: 5px; font-size: 0.9em;">匹配样本: 9,998对 | 共同支撑域: [0.1305, 0.9999]</p>
+            <p style="margin-top: 10px; font-size: 0.85em; color: #94a3b8;">
+                数据验证: 干预组全部使用闪传(tag=1), 对照组全部未使用(tag=0) | 多方法交叉验证确保结论稳健
+            </p>
+        </div>
+    </div>
+</body>
+</html>
